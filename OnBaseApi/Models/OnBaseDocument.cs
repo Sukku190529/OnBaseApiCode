@@ -1,28 +1,43 @@
-﻿using System;
+﻿using System.Text.Json.Serialization;
 
 namespace OnBaseApi.Models
 {
     public class OnBaseDocument
     {
-        public int? Document_ID { get; set; }
-        public string? Document_Name { get; set; }
-        public string? Doc_Type { get; set; }
-        public string? Company_Number { get; set; }
+        [JsonPropertyName("DocumentID")]
+        public int DocumentID { get; set; }
 
-        // FIXED: Matched to keyvaluebig (bigint)
-        public long? Customer_Account_Number { get; set; }
-        public string? Customer_Name { get; set; }
-        public string? Document_Number { get; set; }
-        public DateTime? Document_Date { get; set; }
-        public string? Net_Amount { get; set; }
+        [JsonPropertyName("DocType")]
+        public string? DocType { get; set; }
 
-        // FIXED: Matched to keyvaluecurr (decimal / currency)
-        public decimal? Gross_Amount { get; set; }
-        public string? Our_Order_Number { get; set; }
+        [JsonPropertyName("CustomerAccount")]
+        public string? CustomerAccount { get; set; }
 
-        // FIXED: Matched to keyvaluecurr (decimal / currency)
-        public decimal? Customer_Order_Number { get; set; }
-        public DateTime? Date_Stored { get; set; }
-        public string? Relative_Path { get; set; }
+        [JsonPropertyName("CustomerName")]
+        public string? CustomerName { get; set; }
+
+        [JsonPropertyName("CompanyNumber")]
+        public string? CompanyNumber { get; set; }
+
+        [JsonPropertyName("RelativePath")]
+        public string? RelativePath { get; set; }
+
+        [JsonPropertyName("DocumentNumber")]
+        public string? DocumentNumber { get; set; }
+
+        [JsonPropertyName("NetAmount")]
+        public string? NetAmount { get; set; }
+
+        [JsonPropertyName("OurOrderNumber")]
+        public string? OurOrderNumber { get; set; }
+
+        [JsonPropertyName("DocumentDate")]
+        public string? DocumentDate { get; set; }
+
+        [JsonPropertyName("GrossAmount")]
+        public string? GrossAmount { get; set; }
+
+        [JsonPropertyName("CustomerOrderNumber")]
+        public string? CustomerOrderNumber { get; set; }
     }
 }

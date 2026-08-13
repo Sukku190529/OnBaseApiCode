@@ -1,5 +1,6 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authentication.Negotiate;
+using Microsoft.AspNetCore.Authentication.Negotiate; // REQUIRED for Windows SSO / Negotiate scheme
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
@@ -17,26 +18,38 @@ namespace OnBaseApi
                 options.AddPolicy("CorsPolicy", policy =>
                 {
                     policy.WithOrigins(
-                                "http://localhost:3000",             // For your local testing environment
-                                "http://emhub-vstud-01:8080",       // Your primary frontend web deployment address
-                                "http://emhub-vstud-01"             // Naked server domain link fallback
+                                "http://localhost:3000",             // Local dev React app
+                                "http://emhub-vstud-01:8080",       // Primary deployment address
+                                "http://emhub-vstud-01"             // Naked server domain link
                           )
                           .AllowAnyHeader()
                           .AllowAnyMethod()
-                          .AllowCredentials(); // CRITICAL: Tells the browser it is safe to pass the Windows SSO Token
+                          .AllowCredentials(); // Allows session cookies to pass safely
                 });
             });
 
             var jwtSecret = "YourSuperSecretKeyThatIsAtLeast32CharactersLong!!";
             var key = Encoding.UTF8.GetBytes(jwtSecret);
 
-            // 2. MIXED MODE AUTHENTICATION (Defaulting to JWT, Fallback to Negotiate)
+            // 2. MULTI-SCHEME AUTHENTICATION SETUP (Cookie, JwtBearer, and Negotiate)
             builder.Services.AddAuthentication(options =>
             {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                options.DefaultAuthenticateScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = CookieAuthenticationDefaults.AuthenticationScheme;
             })
-            .AddJwtBearer(options =>
+            .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+            {
+                options.Cookie.Name = "OnBase_AuthSession";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.Events.OnRedirectToLogin = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                };
+            })
+            .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 options.RequireHttpsMetadata = false;
                 options.SaveToken = true;
@@ -49,16 +62,15 @@ namespace OnBaseApi
                     ClockSkew = TimeSpan.Zero
                 };
             })
-            // Explicitly register Negotiate for your Windows SSO Login endpoint
+            // Registers Negotiate handler to prevent 'No authentication handler is registered for scheme Negotiate' error
             .AddNegotiate(NegotiateDefaults.AuthenticationScheme, options => { });
 
             builder.Services.AddAuthorization();
 
-            // Enforces loose camelCase casing evaluation across incoming payloads
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>
                 {
-                    options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+                    options.JsonSerializerOptions.PropertyNamingPolicy = null;
                 });
 
             builder.Services.AddEndpointsApiExplorer();
@@ -66,17 +78,14 @@ namespace OnBaseApi
 
             var app = builder.Build();
 
-            // ===================================================================
-            // FIXED FOR IIS PRODUCTION: Removed environment lock and added relative path tracking
-            // ===================================================================
+            // SWAGGER CONFIGURATION FOR IIS PRODUCTION
             app.UseSwagger();
             app.UseSwaggerUI(c => {
-                // FIXED PATH: Points cleanly back one level so the IIS nested '/api' sub-app finds the definition document
                 c.SwaggerEndpoint("../swagger/v1/swagger.json", "OnBase Financial API v1");
                 c.RoutePrefix = "swagger";
             });
 
-            // 3. MIDDLEWARE EXECUTION PIPELINE ORDER (CRITICAL)
+            // MIDDLEWARE EXECUTION PIPELINE
             app.UseCors("CorsPolicy");
 
             app.UseAuthentication();
